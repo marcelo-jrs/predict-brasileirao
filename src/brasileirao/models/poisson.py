@@ -59,8 +59,8 @@ class PoissonModel:
     def _design(self, attackers, defenders, is_home, att_promoted, def_promoted) -> np.ndarray:
         n = len(attackers)
         X = np.zeros((n, 2 * len(self.teams) + 3))
-        att_idx = np.array([self._index.get(t, -1) for t in attackers])
-        def_idx = np.array([self._index.get(t, -1) for t in defenders])
+        att_idx = np.array([self._index.get(t, -1) for t in attackers], dtype=int)
+        def_idx = np.array([self._index.get(t, -1) for t in defenders], dtype=int)
         rows = np.arange(n)
         # unknown teams (no matches in the window) keep 0 = league average
         X[rows[att_idx >= 0], att_idx[att_idx >= 0]] = 1
@@ -115,6 +115,8 @@ class PoissonModel:
         home, away = np.asarray(home), np.asarray(away)
         hp, ap = np.asarray(home_promoted, float), np.asarray(away_promoted, float)
         n = len(home)
+        if n == 0:  # season finished: nothing to predict (sklearn rejects empty inputs)
+            return np.zeros(0), np.zeros(0)
         lam = self.glm.predict(self._design(home, away, np.ones(n), hp, ap))
         mu = self.glm.predict(self._design(away, home, np.zeros(n), ap, hp))
         return lam, mu

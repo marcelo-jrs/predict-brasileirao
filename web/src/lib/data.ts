@@ -1,5 +1,5 @@
 // Server-only helpers: read the exported JSON at build time.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import type {
@@ -9,6 +9,7 @@ import type {
   Meta,
   ModelId,
   Predictions,
+  Retrospective,
   ScoreMatrices,
   Scorelines,
   TableRow,
@@ -40,3 +41,10 @@ export function getAllHistory(models: ModelId[]): Record<ModelId, History> {
     History
   >;
 }
+
+/** Only exists once the season is over. */
+export function getRetrospective(): Retrospective | null {
+  return existsSync(path.join(DATA_DIR, "retrospective.json")) ? read<Retrospective>("retrospective.json") : null;
+}
+
+export const isFinished = (meta: Meta) => meta.games_remaining === 0;

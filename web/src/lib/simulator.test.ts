@@ -70,7 +70,8 @@ describe("simulator invariants", () => {
     }
   });
 
-  it("fixing results moves the chances in the right direction", () => {
+  // Needs games left to play; the exported data has none once the season is over
+  it.skipIf(fixtures.length === 0)("fixing results moves the chances in the right direction", () => {
     const team = "Corinthians";
     const games = fixtures.map((f, i) => [f, i] as const).filter(([f]) => f.home === team || f.away === team);
     const fixedOutcome = (win: boolean) =>

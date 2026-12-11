@@ -57,3 +57,18 @@ def test_scoreline_distribution_is_consistent_with_result():
     assert dist["H"].freq.sum() == pytest.approx(1)
     assert (dist["H"].home_goals > dist["H"].away_goals).all()
     assert (dist["A"].home_goals < dist["A"].away_goals).all()
+
+
+@pytest.mark.parametrize("model", ["elo", "poisson", "market"])
+def test_finished_season_reproduces_final_table(model):
+    from brasileirao.data import load_matches
+    from brasileirao.predict import simulate_current_season
+
+    matches = load_matches()
+    finished = matches[matches.season == 2025]
+    sim = simulate_current_season(model, matches[matches.season <= 2025], n_sims=50)
+    assert sim.fixtures.empty
+    final = league_table(finished).set_index("team")
+    for i, team in enumerate(sim.teams):
+        assert (sim.positions[:, i] == final.index.get_loc(team) + 1).all()
+        assert (sim.points[:, i] == final.loc[team, "points"]).all()

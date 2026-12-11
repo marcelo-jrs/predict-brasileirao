@@ -1,8 +1,11 @@
 "use client";
 
+import Link from "next/link";
+
 import { getDict, type Lang } from "@/lib/i18n";
 import type { Meta, ModelId, Predictions, TableRow } from "@/lib/types";
 
+import { FinalZones } from "./FinalZones";
 import { useModel } from "./ModelProvider";
 import { ModelSelector } from "./ModelSelector";
 import { ProbBar } from "./ProbBar";
@@ -68,9 +71,25 @@ export function StandingsView({
 
   const race = (key: "p_title" | "p_top6" | "p_relegation") =>
     predictions[model].teams.map((p) => ({ team: p.team, p: p[key] }));
+  const finished = meta.games_remaining === 0;
 
   return (
     <div className="space-y-6">
+      {finished ? (
+        <>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold sm:text-3xl">{t.finished.title(meta.season)}</h1>
+            <p className="max-w-3xl text-muted">
+              {t.finished.intro}{" "}
+              <Link href={`/${lang}/review/`} className="font-medium text-accent underline">
+                {t.finished.cta}
+              </Link>
+            </p>
+          </div>
+          <FinalZones lang={lang} meta={meta} table={table} />
+        </>
+      ) : (
+        <>
       <div className="space-y-2">
         <h1 className="text-2xl font-bold sm:text-3xl">{t.home.title}</h1>
         <p className="max-w-3xl text-muted">{t.home.intro}</p>
@@ -89,9 +108,11 @@ export function StandingsView({
           teams={meta.teams}
         />
       </div>
+        </>
+      )}
 
       <section className="rounded-xl border border-border bg-surface">
-        <h2 className="px-4 pt-4 font-semibold">{t.home.table}</h2>
+        <h2 className="px-4 pt-4 font-semibold">{finished ? t.nav.home : t.home.table}</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-xs uppercase tracking-wide text-muted">
@@ -102,10 +123,14 @@ export function StandingsView({
                 <th className="px-2 py-2 text-right">{t.home.played}</th>
                 <th className="px-2 py-2 text-right">{t.home.gd}</th>
                 <th className="hidden px-2 py-2 md:table-cell">{t.home.form}</th>
-                <th className="px-2 py-2 text-right">{t.home.expPts}</th>
-                <th className="px-2 py-2 text-right">{t.home.pTitle}</th>
-                <th className="px-2 py-2 text-right">{t.home.pTop6}</th>
-                <th className="px-2 py-2 text-right">{t.home.pReleg}</th>
+                {!finished && (
+                  <>
+                    <th className="px-2 py-2 text-right">{t.home.expPts}</th>
+                    <th className="px-2 py-2 text-right">{t.home.pTitle}</th>
+                    <th className="px-2 py-2 text-right">{t.home.pTop6}</th>
+                    <th className="px-2 py-2 text-right">{t.home.pReleg}</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -135,16 +160,20 @@ export function StandingsView({
                         ))}
                       </span>
                     </td>
-                    <td className="tabular px-2 py-1.5 text-right">{p.expected_points.toFixed(0)}</td>
-                    <td className="px-1 py-1">
-                      <ProbBar p={p.p_title} kind="title" />
-                    </td>
-                    <td className="px-1 py-1">
-                      <ProbBar p={p.p_top6} kind="top" />
-                    </td>
-                    <td className="px-1 py-1">
-                      <ProbBar p={p.p_relegation} kind="bottom" />
-                    </td>
+                    {!finished && (
+                      <>
+                        <td className="tabular px-2 py-1.5 text-right">{p.expected_points.toFixed(0)}</td>
+                        <td className="px-1 py-1">
+                          <ProbBar p={p.p_title} kind="title" />
+                        </td>
+                        <td className="px-1 py-1">
+                          <ProbBar p={p.p_top6} kind="top" />
+                        </td>
+                        <td className="px-1 py-1">
+                          <ProbBar p={p.p_relegation} kind="bottom" />
+                        </td>
+                      </>
+                    )}
                   </tr>
                 );
               })}

@@ -28,7 +28,7 @@ import requests
 from brasileirao.backtest import TEST_MODELS, TEST_SEASONS, TUNE_SEASONS, calibration, holdout_predictions
 from brasileirao.data import PROJECT_ROOT, fetch_espn_schedule, load_matches
 from brasileirao.evaluate import brier, log_loss
-from brasileirao.fixtures import league_table
+from brasileirao.fixtures import league_table, remaining_fixtures
 from brasileirao.forecast import SCORELINE_FROM
 from brasileirao.models.poisson import add_promoted_flags
 from brasileirao.predict import SeasonSimulation, simulate_current_season, summary_table
@@ -192,10 +192,15 @@ def export_current(matches: pd.DataFrame, out_dir: Path, n_sims: int, schedule: 
 
 # ---------------------------------------------------------------------------------------------- history
 def snapshot_dates(matches: pd.DataFrame, season: int, today: date | None = None) -> list[pd.Timestamp]:
-    """Every Monday after the first game of `season` up to `today` (each team has played by then)."""
+    """Every Monday after the first game of `season` up to `today` (each team has played by then).
+
+    Once the season is complete, no Mondays after its last game are added.
+    """
     games = matches[matches.season == season]
     first_monday = (games.date.min() + pd.offsets.Week(weekday=0)).normalize()
     last = pd.Timestamp(today or date.today())
+    if remaining_fixtures(matches, season).empty:
+        last = min(last, games.date.max())
     return list(pd.date_range(first_monday, last, freq="W-MON"))
 
 
@@ -280,6 +285,96 @@ def export_accuracy(matches: pd.DataFrame, out_dir: Path) -> bool:
     )
 
 
+# ---------------------------------------------------------------------------------------------- retrospective
+EVENTS = {
+    # name in the history files -> does a final (or current) position count as the event?
+    "p_title": lambda pos, n: pos == 1,
+    "p_top6": lambda pos, n: pos <= LIBERTADORES,
+    "p_relegation": lambda pos, n: pos > n - RELEGATED,
+}
+RETRO_MATCH_MODELS = ["baseline", "elo", "poisson", "market", "closing_odds"]
+
+
+def season_brier(snapshots: list[dict], final_positions: dict[str, int]) -> list[dict]:
+    """Brier score of each weekly snapshot, per event: mean over teams of (predicted chance - outcome)^2.
+
+    0 = perfect; a model that says 50% for everything scores 0.25.
+    """
+    n = len(final_positions)
+    rows = []
+    for snap in snapshots:
+        row = {"date": snap["date"], "games": snap["games"]}
+        for event, happened in EVENTS.items():
+            errors = [(snap["teams"][t][event] - happened(pos, n)) ** 2 for t, pos in final_positions.items()]
+            row[event] = round(float(np.mean(errors)), 5)
+        rows.append(row)
+    return rows
+
+
+def table_snapshots(matches: pd.DataFrame, season: int, dates: list[str]) -> list[dict]:
+    """The naive forecast "the table today is the final table": chance 1 for the teams currently in each zone."""
+    teams = sorted(set(matches.loc[matches.season == season, "home"]))
+    n = len(teams)
+    snapshots = []
+    for day in dates:
+        played = matches[(matches.season == season) & (matches.date < pd.Timestamp(day))]
+        table = league_table(played, teams).reset_index()
+        snapshots.append(
+            {
+                "date": day,
+                "games": len(played),
+                "teams": {
+                    r.team: {event: float(happened(r.position, n)) for event, happened in EVENTS.items()}
+                    for r in table.itertuples(index=False)
+                },
+            }
+        )
+    return snapshots
+
+
+def export_retrospective(matches: pd.DataFrame, out_dir: Path, models: list[str] = WEB_MODELS) -> bool:
+    """How the season forecasts did, once the season is over (written only for a complete season)."""
+    season = int(matches.season.max())
+    if not remaining_fixtures(matches, season).empty:
+        return False
+    played = matches[matches.season == season]
+    final = league_table(played).reset_index()
+    n = len(final)
+    final_positions = dict(zip(final.team, final.position))
+
+    histories = {m: json.loads((out_dir / "history" / f"{m}.json").read_text(encoding="utf-8")) for m in models}
+    dates = [s["date"] for s in histories[models[0]]["snapshots"]]
+    series = {m: season_brier(h["snapshots"], final_positions) for m, h in histories.items()}
+    series["table"] = season_brier(table_snapshots(matches, season, dates), final_positions)
+
+    # Match-level accuracy of the season, walk-forward (each game predicted only with earlier data)
+    flagged = add_promoted_flags(matches[matches.season <= season])
+    preds = holdout_predictions(flagged, {}, {}, {}, [season])
+    results = flagged.result[flagged.season == season]
+    match_board = [
+        {"id": key, "log_loss": round(log_loss(preds[key], results), 4), "brier": round(brier(preds[key], results), 4)}
+        for key in RETRO_MATCH_MODELS
+    ]
+
+    return write_json(
+        out_dir / "retrospective.json",
+        {
+            "season": season,
+            "final": [
+                {
+                    "team": r.team,
+                    "position": int(r.position),
+                    "points": int(r.points),
+                    **{event: bool(happened(r.position, n)) for event, happened in EVENTS.items()},
+                }
+                for r in final.itertuples(index=False)
+            ],
+            "season_brier": series,
+            "matches": {"n": int(len(results)), "leaderboard": match_board},
+        },
+    )
+
+
 # ---------------------------------------------------------------------------------------------- meta
 def export_meta(out_dir: Path, matches: pd.DataFrame, info: dict, n_sims: int, force: bool) -> bool:
     meta = {
@@ -318,6 +413,9 @@ def run(
     if history:
         print("Updating weekly history...")
         changed |= export_history(matches, out_dir, rebuild=rebuild_history)
+        if info["games_remaining"] == 0:
+            print("Season finished: writing the retrospective...")
+            changed |= export_retrospective(matches, out_dir)
     if accuracy or not (out_dir / "accuracy.json").exists():
         print("Running the backtest for the accuracy page (takes ~1 minute)...")
         changed |= export_accuracy(matches, out_dir)

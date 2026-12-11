@@ -22,10 +22,16 @@ def matches():
 
 
 @pytest.fixture(scope="module")
-def exported(tmp_path_factory, matches):
+def midseason(matches):
+    """Results up to a date with games left, so the fixtures export is exercised even after the season ends."""
+    return matches[matches.date < pd.Timestamp("2026-11-03")]
+
+
+@pytest.fixture(scope="module")
+def exported(tmp_path_factory, midseason):
     out = tmp_path_factory.mktemp("data")
     schedule = pd.DataFrame(columns=["date", "home", "away"])
-    changed, info = export_current(matches, out, n_sims=500, schedule=schedule)
+    changed, info = export_current(midseason, out, n_sims=500, schedule=schedule)
     return out, changed, info, schedule
 
 
@@ -33,14 +39,14 @@ def _read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_current_files_and_rerun_without_changes(exported, matches):
+def test_current_files_and_rerun_without_changes(exported, midseason):
     out, changed, _, schedule = exported
     assert changed
     for name in ["table.json", "fixtures.json", "score_matrices.json", "scorelines.json"]:
         assert (out / name).exists()
     for model in WEB_MODELS:
         assert (out / "predictions" / f"{model}.json").exists()
-    changed_again, _ = export_current(matches, out, n_sims=500, schedule=schedule)
+    changed_again, _ = export_current(midseason, out, n_sims=500, schedule=schedule)
     assert not changed_again
 
 
@@ -113,3 +119,19 @@ def test_clean_and_write_json(tmp_path):
     path = tmp_path / "x.json"
     assert write_json(path, data)
     assert not write_json(path, data)
+
+
+def test_season_brier_scores_perfect_and_wrong_forecasts():
+    from brasileirao.export import season_brier
+
+    final = {"A": 1, "B": 2}  # two teams: A champion, nobody else in a zone that matters here
+    sure = {"date": "d", "games": 1, "teams": {
+        "A": {"p_title": 1.0, "p_top6": 1.0, "p_relegation": 0.0},
+        "B": {"p_title": 0.0, "p_top6": 1.0, "p_relegation": 0.0},
+    }}
+    wrong = {"date": "d", "games": 1, "teams": {
+        "A": {"p_title": 0.0, "p_top6": 1.0, "p_relegation": 0.0},
+        "B": {"p_title": 1.0, "p_top6": 1.0, "p_relegation": 0.0},
+    }}
+    assert season_brier([sure], final)[0]["p_title"] == 0
+    assert season_brier([wrong], final)[0]["p_title"] == 1

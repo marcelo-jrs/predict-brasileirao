@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import "../globals.css";
 import { Header } from "@/components/Header";
 import { ModelProvider } from "@/components/ModelProvider";
-import { getMeta } from "@/lib/data";
+import { getMeta, isFinished } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { LANGS, getDict, isLang } from "@/lib/i18n";
 import { OG_SIZE } from "@/lib/og";
@@ -57,7 +57,7 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
     <html lang={lang === "pt" ? "pt-BR" : "en"} className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
       <body className="flex min-h-screen flex-col font-sans">
         <ModelProvider models={meta.models} defaultModel={meta.default_model}>
-          <Header lang={lang} />
+          <Header lang={lang} finished={isFinished(meta)} />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
           <footer className="border-t border-border py-6 text-center text-xs text-muted">
             <p>

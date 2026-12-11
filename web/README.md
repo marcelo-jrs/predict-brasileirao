@@ -27,7 +27,8 @@ The data in `public/data/` is committed, so no Python is needed to run the site.
 | `/[lang]/` | standings + title / top-6 / relegation chances, model selector |
 | `/[lang]/models/` | the three models side by side, next games, team strengths |
 | `/[lang]/history/` | weekly snapshots of each team's chances over the season |
-| `/[lang]/what-if/` | pick results, see the chances change (simulated in the browser) |
+| `/[lang]/what-if/` | pick results, see the chances change (simulated in the browser; hidden once the season is over) |
+| `/[lang]/review/` | after the season: final result vs what the models said, season-long forecast error |
 | `/[lang]/accuracy/` | backtest leaderboard and calibration chart |
 | `/[lang]/how-it-works/` | plain-language explanation |
 
@@ -46,6 +47,7 @@ Probabilities are numbers in 0–1; `probs` triples are `[home win, draw, away w
 | `scorelines.json` | `H` / `D` / `A`: `[home goals, away goals, frequency]` of past scorelines with that result |
 | `history/<model>.json` | `snapshots[]`: `date` (a Monday), `games` (season games before it), `teams → {p_title, p_top6, p_relegation, expected_points}` |
 | `accuracy.json` | `leaderboard[]` (`id, name, log_loss, brier`), `calibration` (`model → [{bin, predicted, observed, n}]`), season ranges |
+| `retrospective.json` | only once the season is over: `final[]` (position, points, `p_title`/`p_top6`/`p_relegation` as booleans), `season_brier` (`model` or `"table"` → weekly Brier score per event), `matches` (match-level leaderboard of the season) |
 
 ## Notes
 

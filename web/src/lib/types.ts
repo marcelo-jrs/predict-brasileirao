@@ -82,3 +82,13 @@ export interface Accuracy {
   leaderboard: { id: string; name: string; log_loss: number; brier: number }[];
   calibration: Record<string, { bin: number; predicted: number; observed: number; n: number }[]>;
 }
+
+export type SeasonEvent = "p_title" | "p_top6" | "p_relegation";
+
+export interface Retrospective {
+  season: number;
+  final: ({ team: string; position: number; points: number } & Record<SeasonEvent, boolean>)[];
+  /** model (or "table": the naive "today's table is the final table") -> weekly Brier score per event */
+  season_brier: Record<string, ({ date: string; games: number } & Record<SeasonEvent, number>)[]>;
+  matches: { n: number; leaderboard: { id: string; log_loss: number; brier: number }[] };
+}

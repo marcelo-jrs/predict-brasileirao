@@ -63,8 +63,8 @@ def simulate_season(
     # 3. Aggregate per team with matrix products: (sims x fixtures) @ (fixtures x teams)
     home_onehot = np.zeros((n_fix, n_teams))
     away_onehot = np.zeros((n_fix, n_teams))
-    home_onehot[np.arange(n_fix), fixtures.home.map(idx).to_numpy()] = 1
-    away_onehot[np.arange(n_fix), fixtures.away.map(idx).to_numpy()] = 1
+    home_onehot[np.arange(n_fix), fixtures.home.map(idx).to_numpy(dtype=int)] = 1
+    away_onehot[np.arange(n_fix), fixtures.away.map(idx).to_numpy(dtype=int)] = 1
 
     home_win, draw, away_win = (outcome == 0), (outcome == 1), (outcome == 2)
     points = (3 * home_win + draw) @ home_onehot + (3 * away_win + draw) @ away_onehot
@@ -116,6 +116,9 @@ def _sample_results(probs, scorelines, n_sims, rng):
 def _sample_scores(score_probs, n_sims, rng):
     """Poisson path: pick one cell of each fixture's score matrix (cell k -> score k // G x k % G)."""
     n_fix, size, _ = score_probs.shape
+    if n_fix == 0:
+        empty = np.zeros((n_sims, 0), dtype=np.int64)
+        return empty, empty.copy()
     cum = np.cumsum(score_probs.reshape(n_fix, -1), axis=1)
     u = rng.random((n_sims, n_fix)) * cum[:, -1]
     cells = np.column_stack([np.searchsorted(cum[f], u[:, f], side="right") for f in range(n_fix)])

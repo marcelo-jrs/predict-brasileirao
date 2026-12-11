@@ -14,6 +14,7 @@ const pt = {
     whatif: "E se…?",
     accuracy: "Precisão",
     how: "Como funciona",
+    retro: "Balanço",
   },
   switchLang: "English",
   model: "Modelo",
@@ -23,8 +24,45 @@ const pt = {
     poisson: { name: "Poisson", blurb: "ataque e defesa aprendidos com os placares" },
   },
   freshness: (date: string, played: number, remaining: number) =>
-    `Jogos até ${date} · ${played} disputados · ${remaining} restantes`,
+    remaining === 0
+      ? `Temporada encerrada em ${date} · ${played} jogos`
+      : `Jogos até ${date} · ${played} disputados · ${remaining} restantes`,
   updated: (date: string) => `Atualizado em ${date}`,
+  finished: {
+    title: (season: number) => `Brasileirão ${season}: tabela final`,
+    intro: "O campeonato acabou. Veja como as previsões se saíram na página de balanço.",
+    cta: "Como os modelos se saíram →",
+    champion: "Campeão",
+    libertadores: "Libertadores (G6)",
+    relegated: "Rebaixados",
+    notice: "A temporada terminou, então não há mais jogos para prever.",
+  },
+  retro: {
+    title: (season: number) => `Balanço de ${season}: os modelos acertaram?`,
+    intro:
+      "Toda segunda-feira guardamos o que cada modelo dizia, usando só os jogos já disputados. Agora que o campeonato acabou, dá para comparar essas previsões com o que aconteceu.",
+    checkpointsTitle: "O que os modelos diziam",
+    checkpointsHelp:
+      "Chance que cada modelo dava antes da rodada escolhida, para os times que terminaram na zona ou que chegaram a ter pelo menos 5% de chance de terminar nela.",
+    roundsBefore: (n: number) => (n === 1 ? "1 rodada antes do fim" : `${n} rodadas antes do fim`),
+    outcome: "Resultado",
+    happened: { p_relegation: "Caiu", p_top6: "G6", p_title: "Campeão" } as Record<string, string>,
+    missed: { p_relegation: "Ficou", p_top6: "Fora", p_title: "Não" } as Record<string, string>,
+    surprise: (team: string, p: string, rounds: string) =>
+      `${team} tinha ${p} de risco de queda ${rounds} no modelo de mercado, e caiu.`,
+    survivor: (team: string, p: string, rounds: string) =>
+      `${team} tinha ${p} de risco ${rounds} e se salvou. Uma chance alta não é certeza: algo com 60% de chance deixa de acontecer 4 vezes em cada 10.`,
+    brierTitle: "Erro das previsões ao longo do ano (Brier score, menor é melhor)",
+    brierHelp:
+      "Para cada segunda-feira, comparamos a chance dada a cada time com o que aconteceu (1 se aconteceu, 0 se não) e tiramos a média do erro ao quadrado. A linha “tabela do dia” é a previsão ingênua de que a classificação daquele dia seria a final.",
+    table: "Tabela do dia",
+    seasonAverage: "Média na temporada",
+    matchesTitle: (season: number) => `Jogo a jogo em ${season}`,
+    matchesHelp: (n: number) =>
+      `Os ${n} jogos do ano, cada um previsto só com os jogos anteriores a ele. Menor é melhor.`,
+    caveat:
+      "Um único campeonato é pouco para julgar um modelo: muita coisa depende de sorte. O teste mais confiável é o da página Precisão, com 7 temporadas.",
+  },
   home: {
     title: "Quem vai para a Libertadores? Quem cai?",
     intro:
@@ -139,6 +177,7 @@ const en: Dict = {
     whatif: "What if…?",
     accuracy: "Accuracy",
     how: "How it works",
+    retro: "How did we do?",
   },
   switchLang: "Português",
   model: "Model",
@@ -148,8 +187,44 @@ const en: Dict = {
     poisson: { name: "Poisson", blurb: "attack and defence learned from scores" },
   },
   freshness: (date: string, played: number, remaining: number) =>
-    `Games up to ${date} · ${played} played · ${remaining} remaining`,
+    remaining === 0
+      ? `Season ended on ${date} · ${played} games`
+      : `Games up to ${date} · ${played} played · ${remaining} remaining`,
   updated: (date: string) => `Updated ${date}`,
+  finished: {
+    title: (season: number) => `Brasileirão ${season}: final table`,
+    intro: "The season is over. See how the forecasts did on the review page.",
+    cta: "How the models did →",
+    champion: "Champion",
+    libertadores: "Libertadores (top 6)",
+    relegated: "Relegated",
+    notice: "The season has ended, so there are no games left to predict.",
+  },
+  retro: {
+    title: (season: number) => `${season} review: did the models get it right?`,
+    intro:
+      "Every Monday we saved what each model said, using only the games played so far. Now that the season is over, we can compare those forecasts with what actually happened.",
+    checkpointsTitle: "What the models said",
+    checkpointsHelp:
+      "Each model's chance before the chosen round, for teams that finished in the zone or had at least a 5% chance of finishing there.",
+    roundsBefore: (n: number) => (n === 1 ? "1 round before the end" : `${n} rounds before the end`),
+    outcome: "Outcome",
+    happened: { p_relegation: "Relegated", p_top6: "Top 6", p_title: "Champion" },
+    missed: { p_relegation: "Stayed up", p_top6: "Missed", p_title: "No" },
+    surprise: (team: string, p: string, rounds: string) =>
+      `${team} had a ${p} relegation risk ${rounds} in the market model, and went down.`,
+    survivor: (team: string, p: string, rounds: string) =>
+      `${team} had a ${p} risk ${rounds} and stayed up. A high chance isn't a certainty: something with a 60% chance fails to happen 4 times in 10.`,
+    brierTitle: "Forecast error over the season (Brier score, lower is better)",
+    brierHelp:
+      "For each Monday, we compare the chance given to each team with what happened (1 if it happened, 0 if not) and average the squared error. The “table that day” line is the naive forecast that the table on that day would be the final one.",
+    table: "Table that day",
+    seasonAverage: "Season average",
+    matchesTitle: (season: number) => `Match by match in ${season}`,
+    matchesHelp: (n: number) => `All ${n} games of the season, each predicted using only earlier games. Lower is better.`,
+    caveat:
+      "One season is too little to judge a model: a lot comes down to luck. The more reliable test is on the Accuracy page, over 7 seasons.",
+  },
   home: {
     title: "Who makes the Libertadores? Who goes down?",
     intro:

@@ -7,6 +7,7 @@ import { getDict, type Lang } from "@/lib/i18n";
 
 const PAGES = [
   ["", "home"],
+  ["review/", "retro"],
   ["models/", "models"],
   ["history/", "history"],
   ["what-if/", "whatif"],
@@ -14,11 +15,13 @@ const PAGES = [
   ["how-it-works/", "how"],
 ] as const;
 
-export function Header({ lang }: { lang: Lang }) {
+export function Header({ lang, finished }: { lang: Lang; finished: boolean }) {
   const t = getDict(lang);
   const pathname = usePathname() ?? `/${lang}/`;
   const rest = pathname.replace(/^\/(pt|en)\/?/, "");
   const otherLang: Lang = lang === "pt" ? "en" : "pt";
+  // During the season there is nothing to review; after it, nothing left to simulate
+  const pages = PAGES.filter(([, key]) => (finished ? key !== "whatif" : key !== "retro"));
 
   return (
     <header className="border-b border-border bg-surface">
@@ -37,7 +40,7 @@ export function Header({ lang }: { lang: Lang }) {
       </div>
       <nav className="mx-auto max-w-6xl overflow-x-auto px-4">
         <ul className="flex gap-1 whitespace-nowrap text-sm">
-          {PAGES.map(([path, key]) => {
+          {pages.map(([path, key]) => {
             const active = rest === path || (path === "" && rest === "");
             return (
               <li key={key}>

@@ -1,7 +1,7 @@
 // Social preview image (Open Graph), rendered at build time from the latest predictions.
 import { ImageResponse } from "next/og";
 
-import { getAllPredictions, getMeta } from "./data";
+import { getAllPredictions, getMeta, getTable } from "./data";
 import { formatShortDate, pct } from "./format";
 import { getDict, type Lang } from "./i18n";
 import { teamColors } from "./teams";
@@ -45,16 +45,16 @@ function Column({
 }: {
   title: string;
   color: string;
-  rows: { team: string; p: number }[];
+  rows: { team: string; p: number; label?: string }[];
   names: Record<string, { name: string }>;
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, background: SURFACE, borderRadius: 20, padding: 28 }}>
       <div style={{ display: "flex", flexShrink: 0, fontSize: 30, color, marginBottom: 18 }}>{title}</div>
-      {rows.map(({ team, p }) => {
+      {rows.map(({ team, p, label }) => {
         const [primary, secondary] = teamColors(team);
         return (
-          <div key={team} style={{ display: "flex", flexShrink: 0, alignItems: "center", marginBottom: 12 }}>
+          <div key={team} style={{ display: "flex", flexShrink: 0, alignItems: "center", marginBottom: rows.length > 5 ? 6 : 12 }}>
             <div
               style={{
                 display: "flex",
@@ -67,7 +67,7 @@ function Column({
               }}
             />
             <div style={{ display: "flex", flex: 1, fontSize: 30, color: "#e7eaf0" }}>{names[team]?.name ?? team}</div>
-            <div style={{ display: "flex", position: "relative", width: 170, height: 38, borderRadius: 8, background: BG }}>
+            <div style={{ display: "flex", position: "relative", width: 170, height: rows.length > 5 ? 34 : 38, borderRadius: 8, background: BG }}>
               <div style={{ display: "flex", width: `${100 * p}%`, height: "100%", borderRadius: 8, background: color, opacity: 0.35 }} />
               <div
                 style={{
@@ -79,7 +79,7 @@ function Column({
                   color: "#e7eaf0",
                 }}
               >
-                {pct(p)}
+                {label ?? pct(p)}
               </div>
             </div>
           </div>
@@ -94,8 +94,23 @@ export function renderOgImage(lang: Lang) {
   const model = meta.default_model;
   const teams = getAllPredictions([model])[model].teams;
   const copy = COPY[lang];
-  const top = race(teams.map((t) => ({ team: t.team, p: t.p_top6 })), 5);
-  const bottom = race(teams.map((t) => ({ team: t.team, p: t.p_relegation })), 5);
+  const finished = meta.games_remaining === 0;
+  let top = race(teams.map((t) => ({ team: t.team, p: t.p_top6 })), 5);
+  let bottom = race(teams.map((t) => ({ team: t.team, p: t.p_relegation })), 5);
+  let headline = copy.headline;
+  let footer = copy.footer(formatShortDate(meta.data_through, lang));
+  let [topTitle, bottomTitle] = [copy.top, copy.bottom];
+  if (finished) {
+    // Season over: show who actually qualified / went down, with their points
+    const dict = getDict(lang);
+    const table = getTable();
+    const asRow = (r: (typeof table)[number]) => ({ team: r.team, p: 1, label: `${r.points} pts` });
+    top = table.slice(0, meta.zones.libertadores).map(asRow);
+    bottom = table.slice(table.length - meta.zones.relegation).map(asRow);
+    headline = dict.finished.title(meta.season);
+    footer = dict.freshness(formatShortDate(meta.data_through, lang), meta.games_played, 0);
+    [topTitle, bottomTitle] = [dict.finished.libertadores, dict.finished.relegated];
+  }
 
   return new ImageResponse(
     (
@@ -112,14 +127,14 @@ export function renderOgImage(lang: Lang) {
       >
         <div style={{ display: "flex", fontSize: 30, color: MUTED }}>⚽ {getDict(lang).siteTitle}</div>
         <div style={{ display: "flex", flexShrink: 0, fontSize: 48, color: "#ffffff", marginTop: 6, marginBottom: 28, whiteSpace: "nowrap" }}>
-          {copy.headline}
+          {headline}
         </div>
         <div style={{ display: "flex", gap: 28, flex: 1 }}>
-          <Column title={copy.top} color={TOP} rows={top} names={meta.teams} />
-          <Column title={copy.bottom} color={BOTTOM} rows={bottom} names={meta.teams} />
+          <Column title={topTitle} color={TOP} rows={top} names={meta.teams} />
+          <Column title={bottomTitle} color={BOTTOM} rows={bottom} names={meta.teams} />
         </div>
         <div style={{ display: "flex", flexShrink: 0, justifyContent: "space-between", marginTop: 22, fontSize: 24, color: MUTED }}>
-          <div style={{ display: "flex" }}>{copy.footer(formatShortDate(meta.data_through, lang))}</div>
+          <div style={{ display: "flex" }}>{footer}</div>
           <div style={{ display: "flex", color: "#35c27f" }}>predict-brasileirao.vercel.app</div>
         </div>
       </div>

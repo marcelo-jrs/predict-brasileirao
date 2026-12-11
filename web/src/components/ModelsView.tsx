@@ -64,6 +64,10 @@ export function ModelsView({
         </ul>
       </div>
 
+      {meta.games_remaining === 0 ? (
+        <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">{t.finished.notice}</p>
+      ) : (
+        <>
       <section className="rounded-xl border border-border bg-surface p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{t.modelsPage.chances}</h2>
@@ -157,6 +161,8 @@ export function ModelsView({
           </table>
         </div>
       </section>
+        </>
+      )}
 
       <section className="rounded-xl border border-border bg-surface p-4">
         <h2 className="mb-1 font-semibold">{t.modelsPage.strengths}</h2>

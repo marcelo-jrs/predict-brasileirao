@@ -4,7 +4,8 @@
 
 Probabilistic forecasts for the final table of the Brazilian **Série A 2026**: each team's chance of winning the
 title, finishing in the **top 6** (Libertadores) or in the **bottom 4** (relegation to Série B).
-The forecasts update automatically after every round.
+The forecasts were updated automatically after every round. Now that the season is over, the site shows the final
+table and a review of how the forecasts did.
 
 ## How it works
 

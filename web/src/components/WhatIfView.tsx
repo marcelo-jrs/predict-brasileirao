@@ -1,6 +1,7 @@
 "use client";
 
 import { useDeferredValue, useMemo, useState } from "react";
+import Link from "next/link";
 
 import { deltaPoints, formatDate, pct } from "@/lib/format";
 import { getDict, type Lang } from "@/lib/i18n";
@@ -74,6 +75,20 @@ export function WhatIfView({
 
   const results = [...scenario].sort((a, b) => a.expected_position - b.expected_position);
   const current = new Map(table.map((r) => [r.team, r]));
+
+  if (fixtures.length === 0) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold sm:text-3xl">{t.whatif.title}</h1>
+        <p className="rounded-xl border border-border bg-surface p-4 text-muted">
+          {t.finished.notice}{" "}
+          <Link href={`/${lang}/review/`} className="font-medium text-accent underline">
+            {t.finished.cta}
+          </Link>
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
